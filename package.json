@@ -1,0 +1,44 @@
+{
+  "name": "dsh-human-brain",
+  "version": "0.1.0",
+  "description": "模仿人脑的分层记忆插件：感觉缓冲、工作记忆、长期记忆、遗忘、联想、巩固。",
+  "type": "module",
+  "license": "MIT",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/demo.js"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "memory",
+    "brain",
+    "forgetting-curve"
+  ],
+  "files": [
+    "LICENSE",
+    "README.md",
+    "bin",
+    "cordis.patch.yml",
+    "icon.svg",
+    "index.js",
+    "locale/*.json",
+    "src",
+    "viewer"
+  ],
+  "bin": {
+    "human-brain": "bin/brain.js",
+    "human-brain-serve": "bin/serve.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
