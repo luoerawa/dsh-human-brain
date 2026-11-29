@@ -1,0 +1,6 @@
+node_modules/
+*.tgz
+*.jsonl
+*.jsonl.state.json
+backup-*.json
+.DS_Store
