@@ -1,0 +1,6 @@
+# human-brain — 把 host 行插进组合树
+- insert:
+    - id: human-brain
+      name: dsh-human-brain
+      config:
+        selfName: 洛璃
