@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>记忆脑 · 3D</title>
+<style>
+html,body{margin:0;height:100%;background:#05080f;color:#dfe9ff;font:14px/1.6 -apple-system,"Noto Sans SC",sans-serif;overflow:hidden}
+#cv{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;left:0;right:0;top:0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:3;background:linear-gradient(#05080fcc,#05080f00)}
+h1{margin:0;font-size:16px;letter-spacing:.05em}.sub{font-size:10.5px;color:#5f7ba6;margin-top:2px}
+#stat{font-size:11px;color:#7e9cc9}
+#panel{position:fixed;left:12px;right:12px;bottom:12px;background:#0b1220ee;border:1px solid #223557;border-radius:14px;padding:12px 14px;transform:translateY(160%);transition:.2s;z-index:4;backdrop-filter:blur(8px)}
+#panel.on{transform:none}
+#panel .k{font-size:10px;color:#7fd1c8;letter-spacing:1px}#panel .t{font-size:13.5px;line-height:1.6;margin:4px 0}#panel .m{font-size:10.5px;color:#5f7ba6}
+#x{position:absolute;right:8px;top:6px;color:#5f7ba6;padding:6px;font-size:11px}
+#hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);font-size:10px;color:#3d567c;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<header><div><h1>记忆脑 · 3D</h1><div class="sub">拖动旋转 · 滚轮缩放 · 点星看详情</div></div><div><button id="replay" style="pointer-events:auto;background:#0d1728;border:1px solid #2a4270;color:#9fb6d8;font:11px inherit;padding:5px 10px;border-radius:999px">今晚回放</button> <span id="stat">加载中…</span></div></header>
+<div id="panel"><div id="x">收起</div><div class="k" id="pk"></div><div class="t" id="pt"></div><div class="m" id="pm"></div><div style="display:flex;gap:8px;margin-top:8px"><button id="fade" style="display:none" style="flex:1;padding:6px;border-radius:8px;border:1px solid #3a3050;background:#120f1c;color:#b9a2ff;font:12px inherit">淡一点</button><button id="rev" style="flex:1;padding:6px;border-radius:8px;border:1px solid #2a4270;background:#0d1728;color:#7fd1c8;font:12px inherit">复习</button><button id="pin" style="flex:1;padding:6px;border-radius:8px;border:1px solid #2a4270;background:#0d1728;color:#9fb6d8;font:12px inherit">钉住</button><button id="del" style="display:none" style="flex:1;padding:6px;border-radius:8px;border:1px solid #5b2a2a;background:#1a0f12;color:#e08f8f;font:12px inherit">删除</button></div></div>
+<div id="hint">脑形只是布局，不是解剖图</div>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=Math.min(2,devicePixelRatio||1);
+let nodes=[],links=[],data=null,current=null,graphBase='/graph',highlight=null;
+let yaw=0.6,pitch=-0.18,zoom=1,dist=3.1;
+let drag=false,moved=false,lx=0,ly=0,labelSet=new Set();
+const KIND={person:'#ffc46b',promise:'#7fd1c8',event:'#ea8c7a',fact:'#9db7ff',feeling:'#d89be8',insight:'#b9a2ff',summary:'#8fa3c8',dream:'#b9a2ff'};
+function resize(){W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',()=>{resize();draw()});resize();
+function rot(p){
+  let x=p.x,y=p.y,z=p.z;
+  let cx=Math.cos(yaw),sx=Math.sin(yaw);
+  let x1=x*cx-z*sx, z1=x*sx+z*cx;
+  let cp=Math.cos(pitch),sp=Math.sin(pitch);
+  let y1=y*cp-z1*sp, z2=y*sp+z1*cp;
+  return {x:x1,y:y1,z:z2};
+}
+function project(p){
+  const r=rot(p);
+  const persp=dist/(dist+r.z*zoom);
+  return {x:W/2+r.x*zoom*persp*Math.min(W,H)*0.62,y:H/2-r.y*zoom*persp*Math.min(W,H)*0.62,z:r.z,scale:persp};
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // 背景脑轮廓尘点
+  ctx.fillStyle='#2a3d5e';
+  for(let i=0;i<420;i++){
+    const seed=i*7.13;
+    const u=Math.sin(seed)*0.9, v=Math.cos(seed*1.7)*0.7, w=Math.sin(seed*2.3)*0.6;
+    const r=Math.hypot(u,v,w)||1;
+    const p=project({x:u/r*0.75,y:v/r*0.7,z:w/r*0.7});
+    ctx.fillRect(p.x,p.y,1.2,1.2);
+  }
+  if(data){
+    // 叙事航线
+    if(data.arc&&data.arc.length>1){ctx.strokeStyle='#ffd16688';ctx.lineWidth=1.4;ctx.setLineDash([4,5]);ctx.beginPath();
+      for(let i=0;i<data.arc.length;i++){const p=project(data.arc[i]);if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}
+      ctx.stroke();ctx.setLineDash([]);
+    }
+    ctx.strokeStyle='#4d7bb52e';ctx.lineWidth=1;
+    for(const l of links){
+      const a=project(l.a),b=project(l.b);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    }
+    for(const n of nodes){
+      const p=project(n);
+      const r=(2.2+n.importance*4.5)*(0.7+p.scale*0.5);
+      ctx.fillStyle=KIND[n.kind]||'#b9c6d8';
+      ctx.globalAlpha=0.12+0.1*(n.retention||0.5);ctx.beginPath();ctx.arc(p.x,p.y,r*3,0,7);ctx.fill();
+      ctx.globalAlpha=0.35+0.65*(n.retention||0.5);ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.fill();
+      if(highlight===n.id){ctx.strokeStyle='#ffd166';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,r+7,0,7);ctx.stroke()}
+      if(labelSet.has(n.id)||highlight===n.id){ctx.fillStyle='#dfe9ff';ctx.font='10px sans-serif';ctx.fillText(n.text.slice(0,10),p.x+r+4,p.y+3)}
+    }
+    ctx.globalAlpha=1;
+  }
+}
+async function load(){
+  try{
+    const base=location.pathname.includes('/viewer')?'../graph':'/graph';
+    graphBase=base;
+    const r=await fetch(base,{cache:'no-store'});
+    data=await r.json();
+    nodes=data.nodes||[];
+    labelSet=new Set([...nodes].filter(n=>n.source!=='脑轮廓'&&n.kind!=='scaffold').sort((a,b)=>(b.importance||0)-(a.importance||0)).slice(0,5).map(n=>n.id));
+    const byId={};nodes.forEach(n=>byId[n.id]=n);
+    links=(data.links||[]).map(l=>({a:byId[l.source],b:byId[l.target]})).filter(l=>l.a&&l.b);
+    const mood=data.mood?(' · 心情 '+(data.mood.valence>=0?'暖':'沉')+' '+data.mood.valence.toFixed(2)):'';
+    document.getElementById('stat').textContent=nodes.length+' 个记忆点 · '+links.length+' 条连接'+mood;
+    draw();
+  }catch(e){document.getElementById('stat').textContent='加载失败：'+e.message}
+}
+function nearest(px,py){
+  let best=null,bd=30*30;
+  for(const n of nodes){const p=project(n);const dx=p.x-px,dy=p.y-py,d=dx*dx+dy*dy;if(d<bd){bd=d;best=n}}
+  return best;
+}
+function show(n){
+  current=n;
+  document.getElementById('pk').textContent=(n.kind||'event').toUpperCase()+' · 留存 '+Math.round((n.retention||0)*100)+'%';
+  document.getElementById('pt').textContent=n.text;
+  document.getElementById('pm').textContent='重要度 '+Math.round((n.importance||0)*100)+'% · 情绪 '+Number(n.emotion||0).toFixed(2)+(n.pinned?' · 钉住':'');
+  document.getElementById('panel').classList.add('on');
+}
+document.getElementById('x').onclick=()=>document.getElementById('panel').classList.remove('on');
+cv.addEventListener('pointerdown',e=>{drag=true;moved=false;lx=e.clientX;ly=e.clientY});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lx,dy=e.clientY-ly;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;yaw+=dx*0.008;pitch=Math.max(-1.2,Math.min(1.2,pitch+dy*0.006));lx=e.clientX;ly=e.clientY;draw()});
+cv.addEventListener('pointerup',e=>{drag=false;if(moved)return;const n=nearest(e.clientX,e.clientY);if(n)show(n)});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom*(e.deltaY<0?1.08:.92)));draw()},{passive:false});
+let pinch=null;
+cv.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)zoom=Math.max(.5,Math.min(3,zoom*d/pinch));pinch=d;draw();e.preventDefault()}},{passive:false});
+cv.addEventListener('touchend',()=>pinch=null);
+document.getElementById('rev').onclick=async()=>{
+  if(!current) return;
+  await fetch('/rehearse',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:current.id})}).catch(()=>{});
+  await load();
+};
+document.getElementById('pin').onclick=async()=>{
+  if(!current) return;
+  await fetch(graphBase.replace(/graph$/,'pin'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:current.id,pinned:!current.pinned})});
+  await load();
+};
+document.getElementById('del').onclick=async()=>{
+  if(!current) return;
+  if(!confirm('删掉这条记忆？')) return;
+  await fetch(graphBase.replace(/graph$/,'delete'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:current.id})});
+  document.getElementById('panel').classList.remove('on');
+  current=null;
+  await load();
+};
+document.getElementById('replay').onclick=async()=>{
+  const base=graphBase.replace(/graph$/,'replay-plan');
+  try{
+    const j=await (await fetch(base,{cache:'no-store'})).json();
+    const ids=(j.rows||[]).map(r=>r.id);
+    if(!ids.length){document.getElementById('stat').textContent='今晚没有要重放的。';return}
+    document.getElementById('stat').textContent='回放 '+ids.length+' 条…';
+    for(let i=0;i<ids.length;i++){highlight=ids[i];draw();await new Promise(r=>setTimeout(r,650));}
+    highlight=null;draw();
+  }catch(e){document.getElementById('stat').textContent='回放失败：'+e.message}
+};
+document.getElementById('fade').onclick=async()=>{
+  if(!current) return;
+  await fetch(graphBase.replace(/graph$/,'fade'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:current.id})}).catch(()=>{});
+  document.getElementById('panel').classList.remove('on');
+  await load();
+};
+load();
+</script>
+</body>
+</html>
