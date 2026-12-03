@@ -26,6 +26,7 @@ import { say, consistencyCheck, voicePlan } from './speak.js';
 import { listMemories, deleteMemory, setPinned, restoreMemory } from './manage.js';
 import { exportBrain, importBrain } from './portable.js';
 import { retention } from './decay.js';
+import { recallFor, recallAbout, validAt } from './multi.js';
 
 export function createBrain({ file, identity, core, chat, now = Date.now() } = {}) {
   const store = createStore(file);
@@ -216,11 +217,22 @@ export function createBrain({ file, identity, core, chat, now = Date.now() } = {
 
     // 想起：回忆即复习
     recall(query, opts = {}) {
-      const got = recall(memories, query, { now: opts.now || Date.now(), limit: opts.limit || 8, people: opts.people || id.persons.map((p) => p.id) });
+      const now = opts.now || Date.now();
+      // 视角：viewer 给了就只看他能看的；about 给了就只看关于这个人的
+      let pool = memories;
+      if (opts.viewer) pool = pool.filter((m) => (m.audience == null || m.audience === 'all' || (Array.isArray(m.audience) && m.audience.includes(opts.viewer))));
+      if (opts.about) pool = pool.filter((m) => (m.about || []).includes(opts.about));
+      pool = pool.filter((m) => validAt(m, now));
+      const got = recall(pool, query, { now, limit: opts.limit || 8, people: opts.people || id.persons.map((p) => p.id) });
       reinforce(memories, got, opts.now || Date.now());
       store.rewrite(memories);
       return got;
     },
+
+    /** B 能知道 A 的什么（只出 A 的、且 B 有权限的） */
+    knowsAbout(subjectId, askerId, { now = Date.now() } = {}) { return recallAbout(memories, subjectId, askerId, { now }); },
+    /** 这个人的可见集合（不检索，只过滤） */
+    viewOf(personId, { now = Date.now() } = {}) { return recallFor(memories, personId, { now }); },
 
     // 想：先快后慢，状态不好更保守
     think(question) {
