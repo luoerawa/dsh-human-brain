@@ -104,10 +104,25 @@ export function apply(ctx, config = {}) {
       parameters: { type: 'object', additionalProperties: false, properties: {
         text: { type: 'string', description: '要记住的原话或一句话' },
         kind: { type: 'string', enum: ['event', 'fact', 'promise', 'feeling'], description: '记忆类型' },
-        importance: { type: 'number', description: '重要度 0~1，省略用默认' }
+        importance: { type: 'number', description: '重要度 0~1，省略用默认' },
+        about: { type: 'string', description: '这条记忆关于谁（人物名或 id），省略就是不知道' },
+        audience: { type: 'string', description: '谁能看：all＝都可以；或写人名，多个用逗号。默认 all' },
+        by: { type: 'string', description: '谁讲的（人物名），省略就当是自己看到的' }
       }, required: ['text'] },
       output: { schema: { type: 'object', additionalProperties: true }, render: (a, v) => [{ type: 'text', text: '记住：' + (v.memory?.text || '') }] },
-      execute: async (args) => ({ memory: await brain.remember({ text: String(args.text || ''), kind: args.kind || 'event', importance: Number(args.importance) || 0.6 }) })
+      execute: async (args) => {
+        const about = String(args.about || '').trim();
+        const aud = String(args.audience || 'all').trim();
+        const audience = (!aud || aud === 'all') ? 'all' : aud.split(/[,，、\s]+/).filter(Boolean);
+        return { memory: await brain.remember({
+          text: String(args.text || ''),
+          kind: args.kind || 'event',
+          importance: Number(args.importance) || 0.6,
+          about: about ? [about] : [],
+          by: String(args.by || ''),
+          audience
+        }) };
+      }
     },
     {
       name: 'brain_learn',
@@ -124,10 +139,25 @@ export function apply(ctx, config = {}) {
       description: '按关键词从长期记忆里回想；会带出相关联的旧事，并顺手复习。',
       parameters: { type: 'object', additionalProperties: false, properties: {
         query: { type: 'string', description: '关键词或一句话' },
-        limit: { type: 'number', description: '最多几条' }
+        limit: { type: 'number', description: '最多几条' },
+        viewer: { type: 'string', description: '按谁的眼睛看：只出这个人有权限的记忆' },
+        about: { type: 'string', description: '只看关于这个人的' },
+        knowsAbout: { type: 'string', description: '查「谁知道这个人什么事」，格式「A|<谁问的>」，例如「爹地|洛璃」' }
       }, required: ['query'] },
       output: { schema: { type: 'object', additionalProperties: true }, render: (a, v) => [{ type: 'text', text: (v.rows || []).map((m) => '- ' + m.text).join('\n') || '没想起来。' }] },
-      execute: async (args) => ({ rows: await brain.recall(String(args.query || ''), { limit: Number(args.limit) || 5 }) })
+      execute: async (args) => {
+        const ka = String(args.knowsAbout || '');
+        if (ka.includes('|')) {
+          const [subject, asker] = ka.split('|').map((x) => x.trim());
+          const rows = brain.knowsAbout(subject, asker, {}).slice(0, Number(args.limit) || 8);
+          return { rows, mode: 'knowsAbout', subject, asker };
+        }
+        return { rows: await brain.recall(String(args.query || ''), {
+          limit: Number(args.limit) || 5,
+          viewer: String(args.viewer || '') || undefined,
+          about: String(args.about || '') || undefined
+        }) };
+      }
     },
     {
       name: 'brain_think',
