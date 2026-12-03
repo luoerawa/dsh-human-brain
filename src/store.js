@@ -29,7 +29,9 @@ export function createStore(file) {
 }
 
 let seq = 0;
-export function newMemory({ text, kind = 'event', layer = 'longterm', importance = 0.5, emotion = 0, people = [], tags = [], pinned = false, createdAt = Date.now(), source = 'told', credibility = 0.7 }) {
+export function newMemory({ text, kind = 'event', layer = 'longterm', importance = 0.5, emotion = 0, people = [], tags = [], pinned = false, createdAt = Date.now(), source = 'told', credibility = 0.7,
+  // 多主体：关于谁 / 谁讲的 / 谁能看 / 事实有效期
+  about = [], by = '', audience = 'all', validFrom = null, validTo = null, place = '' }) {
   return {
     id: 'm_' + Date.now().toString(36) + '_' + (seq++).toString(36),
     text: String(text || '').trim(),
@@ -44,7 +46,13 @@ export function newMemory({ text, kind = 'event', layer = 'longterm', importance
     createdAt, lastSeen: createdAt, recalls: 0,
     links: [],
     // 来源监控（Johnson et al. 1993）：从哪知道的，可信到什么程度
-    source, credibility: clamp(credibility)
+    source, credibility: clamp(credibility),
+    about: Array.isArray(about) ? [...new Set(about.filter(Boolean))] : (about ? [about] : []),
+    by: String(by || ''),
+    audience: audience === 'all' || audience == null ? 'all' : (Array.isArray(audience) ? [...new Set(audience)] : [audience]),
+    validFrom: validFrom == null ? createdAt : validFrom,
+    validTo: validTo == null ? null : validTo,
+    place: String(place || '')
   };
 }
 function clamp(v) { return Math.min(1, Math.max(0, Number(v) || 0)); }
