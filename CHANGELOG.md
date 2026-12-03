@@ -39,3 +39,14 @@
 - 叙事自我、关系锚点、社交猜测、冲突修正
 - 时间线、关系图、3D 脑形视图、记忆管理
 - 命令行、HTTP 服务、DSH bundle、导出/导入
+
+## 0.2.0
+
+**多主体记忆：一条记忆知道「关于谁、谁讲的、谁能看」。**
+
+- 新增 `src/multi.js`：人物实体（别名合并）、可见性（白名单/公开）、事实有效期、关系履历
+- 记忆结构增加 `about / by / audience / validFrom / validTo / place`（向后兼容）
+- `brain.recall` 支持 `viewer` / `about` 过滤
+- 新增 `brain.viewOf(人)`、`brain.knowsAbout(主体, 问的人)`
+- 工具参数：`brain_remember` 增加 `about/audience/by`；`brain_recall` 增加 `viewer/about/knowsAbout`
+- 测试：新增 multi / multi-brain 两组，全套 118 条通过
