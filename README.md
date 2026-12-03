@@ -305,3 +305,33 @@ HUMAN_BRAIN_URL=http://127.0.0.1:8137
 ## License
 
 MIT
+
+## 记得一群人（0.2.0 起）
+
+默认只记一个人。但从 0.2.0 起，每条记忆可以带「关于谁、谁讲的、谁能看」：
+
+```js
+brain.remember({
+  text: '爹地在吃药，别外传',
+  about: ['爹地'],        // 关于谁
+  by: '爹地',             // 谁讲的
+  audience: ['洛璃']      // 谁能看：all 或白名单
+});
+```
+
+三个视角：
+
+```js
+brain.viewOf('洛璃')            // 洛璃能看到的全部
+brain.recall('爹地', { viewer: '洛璃' })   // 按洛璃的眼睛检索
+brain.knowsAbout('爹地', '洛璃')          // 洛璃能知道爹地的什么事
+```
+
+工具参数：
+
+- `brain_remember` 增加 `about` / `audience` / `by`
+- `brain_recall` 增加 `viewer` / `about` / `knowsAbout`（格式 `主体|谁问的`）
+
+**默认隔离：** 不写 `audience` 就是 `all`（公开）；只要写了名单，名单外的人检索不到。
+**事实有效期：** `validFrom` / `validTo`，过期的不再召回。
+**别名合并：** 同一个人有多个称呼时，`createPeople().add({ aliases })` 或 `merge(a, b)`。
