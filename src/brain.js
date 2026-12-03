@@ -26,11 +26,15 @@ import { say, consistencyCheck, voicePlan } from './speak.js';
 import { listMemories, deleteMemory, setPinned, restoreMemory } from './manage.js';
 import { exportBrain, importBrain } from './portable.js';
 import { retention } from './decay.js';
-import { recallFor, recallAbout, validAt } from './multi.js';
+import { recallFor, recallAbout, validAt, relationAt as relAt, relationHistory as relHist } from './multi.js';
 
 export function createBrain({ file, identity, core, chat, now = Date.now() } = {}) {
   const store = createStore(file);
   const stateFile = file + '.state.json';
+  const relFile = file + '.relations.json';
+  const loadRel = () => { try { return JSON.parse(fs.readFileSync(relFile, 'utf8')); } catch { return []; } };
+  const saveRel = (rows) => { try { fs.writeFileSync(relFile, JSON.stringify(rows, null, 1)); } catch {} };
+  let relations = loadRel();
   let state = loadState();
   let memories = store.load();
   const id = identity || makeIdentity({ selfName: '我', persons: [] });
@@ -228,6 +232,18 @@ export function createBrain({ file, identity, core, chat, now = Date.now() } = {
       store.rewrite(memories);
       return got;
     },
+
+    /** 记一条关系（谁和谁、什么关系、什么时候） */
+    relate({ a, b, type, at = Date.now(), note = '' }) {
+      if (!a || !b || !type) return null;
+      const row = { a, b, type, at, note };
+      relations.push(row); saveRel(relations);
+      return row;
+    },
+    /** 某时刻他们是什么关系 */
+    relationAt(a, b, at = Date.now()) { return relAt(relations, a, b, at); },
+    /** 关系变化履历 */
+    relationHistory(a, b) { return relHist(relations, a, b); },
 
     /** B 能知道 A 的什么（只出 A 的、且 B 有权限的） */
     knowsAbout(subjectId, askerId, { now = Date.now() } = {}) { return recallAbout(memories, subjectId, askerId, { now }); },
